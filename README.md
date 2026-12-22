@@ -1,6 +1,6 @@
 # ATF To-Do API (backend)
 
-![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/MahmudahAdeyemi/atf-todo-backend/actions/workflows/ci.yml/badge.svg)
 
 The backend for our team's ATF AI Challenge warmup: a to-do list web app with user accounts.
 Users sign up, log in, create lists, and add, edit, tick and delete items.
