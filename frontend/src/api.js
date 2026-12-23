@@ -1,41 +1,43 @@
-const BASE_URL = "https://atf-todo-api.onrender.com";
+const BASE_URL = (import.meta.env.VITE_API_URL || "https://atf-todo-api.onrender.com").replace(/\/$/, "");
+// On these two forms a 401 means "wrong email or password", not "session expired".
+const AUTH_FORMS = ["/auth/login", "/auth/signup"];
 
 export async function apiFetch(endpoint, options = {}, onUnauthorized) {
   const token = localStorage.getItem("access_token");
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
-
-  if (response.status === 401) {
-    localStorage.removeItem("access_token");
-    if (onUnauthorized) onUnauthorized();
-    throw new Error("Session expired. Please log in again.");
-  }
-
-  if (response.status === 404) {
-    throw new Error("List or item not found.");
-  }
-
-  if (response.status === 409) {
-    throw new Error("An account with this email already exists.");
-  }
-
-  if (response.status === 422) {
-    const errData = await response.json();
-    const msg = errData.detail?.[0]?.msg || "Invalid input.";
-    throw new Error(msg);
-  }
-
-  if (!response.ok) {
-    throw new Error(`Error ${response.status}: Something went wrong.`);
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    });
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.");
   }
 
   if (response.status === 204) return null;
-  return response.json();
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    // The backend always sends {"detail": "Message to show the user"}.
+    const message =
+      typeof data?.detail === "string"
+        ? data.detail
+        : `Something went wrong (error ${response.status}). Please try again.`;
+
+    if (response.status === 401 && !AUTH_FORMS.includes(endpoint)) {
+      localStorage.removeItem("access_token");
+      if (onUnauthorized) onUnauthorized();
+      throw new Error("Your session has expired. Please log in again.");
+    }
+
+    throw new Error(message);
+  }
+
+  return data;
 }
